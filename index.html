@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gmail Bulk Sender</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        font-family: "Segoe UI", system-ui, sans-serif;
+      }
+
+      body {
+        margin: 0;
+        background: #f7f8fb;
+        color: #1a1f36;
+      }
+
+      .app {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .badge {
+        background: #e7f5ff;
+        color: #1c7ed6;
+        padding: 8px 12px;
+        border-radius: 999px;
+        font-weight: 600;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 16px;
+        box-shadow: 0 10px 25px rgba(20, 20, 43, 0.08);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-weight: 600;
+      }
+
+      input,
+      textarea {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #d0d5dd;
+        font-size: 14px;
+      }
+
+      .editor {
+        min-height: 180px;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid #d0d5dd;
+        background: #fff;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .toolbar button {
+        border: 1px solid #d0d5dd;
+        background: #f8f9fb;
+        padding: 6px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+
+      .primary {
+        background: #364fc7;
+        color: white;
+        padding: 12px 16px;
+        border: none;
+        border-radius: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .note {
+        font-size: 13px;
+        color: #d9480f;
+      }
+
+      .hint {
+        font-size: 13px;
+        color: #475467;
+      }
+
+      .progress {
+        width: 100%;
+        height: 10px;
+        border-radius: 999px;
+        background: #edf2ff;
+        overflow: hidden;
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: #5c7cfa;
+        transition: width 0.2s ease;
+      }
+
+      .stats {
+        display: flex;
+        gap: 20px;
+        font-size: 14px;
+      }
+
+      .status-list {
+        max-height: 260px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+      }
+
+      .status-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #f8f9fb;
+      }
+
+      .pill-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .pill {
+        background: #edf2ff;
+        color: #364fc7;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+
+      th,
+      td {
+        padding: 10px 8px;
+        border-bottom: 1px solid #e4e7ec;
+        text-align: left;
+      }
+
+      .toast {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+        background: #111827;
+        color: white;
+        padding: 12px 16px;
+        border-radius: 10px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+
+      .toast.show {
+        opacity: 1;
+      }
+
+      @media (max-width: 1024px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .app {
+          padding: 16px;
+        }
+
+        .stats {
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .header {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .status-item {
+          flex-direction: column;
+          gap: 4px;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div>
+          <h1>Gmail Bulk Sender</h1>
+          <p>Send HTML emails in bulk using Gmail SMTP with real-time tracking.</p>
+        </div>
+        <div class="badge">No credentials stored</div>
+      </header>
+
+      <main class="grid">
+        <section class="card">
+          <h2>Authentication</h2>
+          <label class="field">
+            <span>Gmail address</span>
+            <input id="senderEmail" type="email" placeholder="you@gmail.com" required />
+          </label>
+          <label class="field">
+            <span>App password</span>
+            <input id="appPassword" type="password" placeholder="16-character app password" required />
+          </label>
+          <label class="field">
+            <span>Backend URL</span>
+            <input id="backendUrl" type="url" placeholder="https://your-backend.example.com" />
+          </label>
+          <div class="hint">Set a remote backend URL for GitHub Pages.</div>
+          <div class="note" id="httpsWarning"></div>
+          <div class="note" id="backendWarning"></div>
+        </section>
+
+        <section class="card">
+          <h2>Recipients</h2>
+          <label class="field">
+            <span>Upload CSV</span>
+            <input id="csvFile" type="file" accept=".csv" />
+          </label>
+          <div class="hint">CSV columns supported: name,email or email.</div>
+          <label class="field">
+            <span>Manual entry</span>
+            <textarea id="manualRecipients" rows="6" placeholder="Name <email@domain.com>, other@domain.com"></textarea>
+          </label>
+          <div class="pill-list" id="recipientPreview"></div>
+          <div class="note" id="recipientErrors"></div>
+        </section>
+
+        <section class="card">
+          <h2>Compose</h2>
+          <label class="field">
+            <span>Subject</span>
+            <input id="subject" type="text" placeholder="Email subject" required />
+          </label>
+          <div class="toolbar">
+            <button type="button" data-cmd="bold">Bold</button>
+            <button type="button" data-cmd="italic">Italic</button>
+            <button type="button" data-cmd="underline">Underline</button>
+            <button type="button" data-cmd="createLink">Link</button>
+            <button type="button" data-cmd="insertUnorderedList">Bullet</button>
+          </div>
+          <div id="editor" class="editor" contenteditable="true"></div>
+          <div class="hint">Personalize with {{name}} and {{email}} in subject or body.</div>
+          <label class="field">
+            <span>Attachments</span>
+            <input id="attachments" type="file" multiple />
+          </label>
+        </section>
+
+        <section class="card">
+          <h2>Send</h2>
+          <button id="sendButton" class="primary">Send Emails</button>
+          <div class="progress">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+          <div class="stats">
+            <div><strong id="sentCount">0</strong> Sent</div>
+            <div><strong id="failedCount">0</strong> Failed</div>
+            <div><strong id="totalCount">0</strong> Total</div>
+          </div>
+          <div id="statusList" class="status-list"></div>
+        </section>
+      </main>
+
+      <section class="card">
+        <h2>Sending History</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Start</th>
+                <th>End</th>
+                <th>Sender</th>
+                <th>Subject</th>
+                <th>Total</th>
+                <th>Sent</th>
+                <th>Failed</th>
+              </tr>
+            </thead>
+            <tbody id="historyTable"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <script>
+      const senderEmailInput = document.getElementById("senderEmail")
+      const appPasswordInput = document.getElementById("appPassword")
+      const backendUrlInput = document.getElementById("backendUrl")
+      const csvFileInput = document.getElementById("csvFile")
+      const manualRecipientsInput = document.getElementById("manualRecipients")
+      const recipientPreview = document.getElementById("recipientPreview")
+      const recipientErrors = document.getElementById("recipientErrors")
+      const subjectInput = document.getElementById("subject")
+      const editor = document.getElementById("editor")
+      const attachmentsInput = document.getElementById("attachments")
+      const sendButton = document.getElementById("sendButton")
+      const progressBar = document.getElementById("progressBar")
+      const sentCount = document.getElementById("sentCount")
+      const failedCount = document.getElementById("failedCount")
+      const totalCount = document.getElementById("totalCount")
+      const statusList = document.getElementById("statusList")
+      const toast = document.getElementById("toast")
+      const historyTable = document.getElementById("historyTable")
+      const httpsWarning = document.getElementById("httpsWarning")
+      const backendWarning = document.getElementById("backendWarning")
+
+      let currentRecipients = []
+      let csvRecipients = []
+      let currentEventSource = null
+
+      document.querySelectorAll(".toolbar button").forEach((button) => {
+        button.addEventListener("click", () => {
+          const command = button.dataset.cmd
+          if (command === "createLink") {
+            const url = prompt("Enter link URL")
+            if (url) {
+              document.execCommand(command, false, url)
+            }
+            return
+          }
+          document.execCommand(command, false, null)
+        })
+      })
+
+      if (location.protocol !== "https:" && location.hostname !== "localhost") {
+        httpsWarning.textContent = "Use HTTPS to protect SMTP credentials in transit."
+      }
+
+      backendUrlInput.value = localStorage.getItem("backendUrl") || ""
+      backendUrlInput.addEventListener("input", () => {
+        localStorage.setItem("backendUrl", backendUrlInput.value.trim())
+        updateBackendWarning()
+        loadHistory()
+      })
+      updateBackendWarning()
+
+      csvFileInput.addEventListener("change", async () => {
+        if (!csvFileInput.files.length) return
+        const text = await csvFileInput.files[0].text()
+        csvRecipients = parseCsvRecipients(text)
+        updateRecipients()
+      })
+
+      manualRecipientsInput.addEventListener("input", updateRecipients)
+
+      sendButton.addEventListener("click", async () => {
+        const senderEmail = senderEmailInput.value.trim()
+        const appPassword = appPasswordInput.value.trim()
+        const subject = subjectInput.value.trim()
+        const html = editor.innerHTML.trim()
+
+        const { valid, invalid } = validateRecipients(currentRecipients)
+        recipientErrors.textContent = invalid.length ? `Invalid: ${invalid.join(", ")}` : ""
+
+        if (!isValidEmail(senderEmail)) {
+          showToast("Please enter a valid Gmail address.")
+          return
+        }
+        if (!appPassword) {
+          showToast("App password is required.")
+          return
+        }
+        if (!subject) {
+          showToast("Subject is required.")
+          return
+        }
+        if (!html) {
+          showToast("Email body is required.")
+          return
+        }
+        if (!valid.length) {
+          showToast("Add at least one valid recipient.")
+          return
+        }
+
+        resetProgress()
+        totalCount.textContent = valid.length
+        sendButton.disabled = true
+        showToast("Sending started.")
+
+        const formData = new FormData()
+        const apiBase = getApiBase()
+        if (!apiBase) {
+          showToast("Set a backend URL to send emails.")
+          sendButton.disabled = false
+          return
+        }
+        formData.append("senderEmail", senderEmail)
+        formData.append("appPassword", appPassword)
+        formData.append("recipients", JSON.stringify(valid))
+        formData.append("subject", subject)
+        formData.append("html", html)
+
+        Array.from(attachmentsInput.files || []).forEach((file) => {
+          formData.append("attachments", file)
+        })
+
+        try {
+          const response = await fetch(`${apiBase}/api/send`, {
+            method: "POST",
+            body: formData
+          })
+          const data = await response.json()
+          if (!response.ok) {
+            showToast(data.error || "Failed to send.")
+            sendButton.disabled = false
+            return
+          }
+          if (data.invalidRecipients && data.invalidRecipients.length) {
+            recipientErrors.textContent = `Invalid: ${data.invalidRecipients.join(", ")}`
+          }
+          startStream(apiBase, data.jobId)
+        } catch (error) {
+          showToast("Network error. Check backend URL and HTTPS.")
+          sendButton.disabled = false
+        }
+      })
+
+      function updateRecipients() {
+        const manualList = parseManualRecipients(manualRecipientsInput.value)
+        const combined = [...csvRecipients, ...manualList]
+        const uniqueMap = new Map()
+        combined.forEach((item) => {
+          if (!item || !item.email) return
+          if (!uniqueMap.has(item.email)) {
+            uniqueMap.set(item.email, item)
+          } else if (item.name && !uniqueMap.get(item.email).name) {
+            uniqueMap.set(item.email, item)
+          }
+        })
+        currentRecipients = Array.from(uniqueMap.values())
+        const { valid, invalid } = validateRecipients(currentRecipients)
+        recipientPreview.innerHTML = ""
+        valid.slice(0, 30).forEach((item) => {
+          const pill = document.createElement("span")
+          pill.className = "pill"
+          pill.textContent = item.name ? `${item.name} <${item.email}>` : item.email
+          recipientPreview.appendChild(pill)
+        })
+        if (valid.length > 30) {
+          const pill = document.createElement("span")
+          pill.className = "pill"
+          pill.textContent = `+${valid.length - 30} more`
+          recipientPreview.appendChild(pill)
+        }
+        recipientErrors.textContent = invalid.length ? `Invalid: ${invalid.join(", ")}` : ""
+      }
+
+      function validateRecipients(list) {
+        const valid = list.filter((item) => isValidEmail(item.email))
+        const invalid = list.filter((item) => !isValidEmail(item.email)).map((item) => item.email)
+        return { valid, invalid }
+      }
+
+      function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      }
+
+      function parseManualRecipients(text) {
+        if (!text) return []
+        return text
+          .split(/[\n,;]/)
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .map((item) => {
+            const angle = item.match(/^(.*)<([^>]+)>$/)
+            if (angle) {
+              return { name: angle[1].trim() || null, email: angle[2].trim() }
+            }
+            const spaced = item.match(/^(.*)\s+([^\s@]+@[^\s@]+\.[^\s@]+)$/)
+            if (spaced) {
+              return { name: spaced[1].trim() || null, email: spaced[2].trim() }
+            }
+            return { name: null, email: item }
+          })
+      }
+
+      function parseCsvRecipients(text) {
+        const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+        if (!lines.length) return []
+        const headerParts = splitCsvLine(lines[0]).map((item) => item.toLowerCase())
+        const hasHeader = headerParts.some((item) => item.includes("email"))
+        let emailIndex = null
+        let nameIndex = null
+        if (hasHeader) {
+          emailIndex = headerParts.findIndex((item) => item.includes("email"))
+          nameIndex = headerParts.findIndex((item) => item.includes("name"))
+        }
+        const start = hasHeader ? 1 : 0
+        const results = []
+        for (let i = start; i < lines.length; i += 1) {
+          const parts = splitCsvLine(lines[i]).map((item) => item.trim())
+          if (!parts.length) continue
+          let email = ""
+          let name = ""
+          if (emailIndex !== null && emailIndex >= 0) {
+            email = parts[emailIndex] || ""
+            if (nameIndex !== null && nameIndex >= 0) {
+              name = parts[nameIndex] || ""
+            } else if (emailIndex === 1 && parts[0] && !isValidEmail(parts[0])) {
+              name = parts[0]
+            }
+          } else {
+            const emailPart = parts.find((part) => isValidEmail(part))
+            email = emailPart || parts[0] || ""
+            name = parts.find((part) => part !== email) || ""
+          }
+          if (!email) continue
+          results.push({ name: name || null, email })
+        }
+        return results
+      }
+
+      function splitCsvLine(line) {
+        return line.split(",")
+      }
+
+      function startStream(apiBase, jobId) {
+        if (currentEventSource) {
+          currentEventSource.close()
+        }
+        currentEventSource = new EventSource(`${apiBase}/api/stream/${jobId}`)
+        currentEventSource.addEventListener("snapshot", (event) => {
+          const payload = JSON.parse(event.data)
+          updateProgress(payload.sent, payload.failed, payload.total)
+          renderStatus(payload.results || [])
+        })
+        currentEventSource.addEventListener("update", (event) => {
+          const payload = JSON.parse(event.data)
+          updateProgress(payload.sent, payload.failed, payload.total)
+          if (payload.result) {
+            appendStatus(payload.result)
+          }
+          if (payload.status === "completed") {
+            showToast("Sending completed.")
+            sendButton.disabled = false
+            currentEventSource.close()
+            loadHistory()
+            appPasswordInput.value = ""
+          }
+        })
+        currentEventSource.addEventListener("error", () => {
+          showToast("Live connection lost.")
+          sendButton.disabled = false
+          currentEventSource.close()
+        })
+      }
+
+      function updateProgress(sent, failed, total) {
+        sentCount.textContent = sent
+        failedCount.textContent = failed
+        totalCount.textContent = total
+        const percent = total ? Math.round(((sent + failed) / total) * 100) : 0
+        progressBar.style.width = `${percent}%`
+      }
+
+      function renderStatus(results) {
+        statusList.innerHTML = ""
+        results.forEach(appendStatus)
+      }
+
+      function appendStatus(result) {
+        const item = document.createElement("div")
+        item.className = "status-item"
+        const label = document.createElement("span")
+        label.textContent = result.name ? `${result.name} <${result.email}>` : result.email
+        const status = document.createElement("span")
+        status.textContent = result.status
+        status.style.color = result.status === "failed" ? "#e03131" : "#2f9e44"
+        item.appendChild(label)
+        item.appendChild(status)
+        statusList.prepend(item)
+      }
+
+      function resetProgress() {
+        sentCount.textContent = "0"
+        failedCount.textContent = "0"
+        totalCount.textContent = "0"
+        progressBar.style.width = "0%"
+        statusList.innerHTML = ""
+      }
+
+      function showToast(message) {
+        toast.textContent = message
+        toast.classList.add("show")
+        setTimeout(() => toast.classList.remove("show"), 2400)
+      }
+
+      async function loadHistory() {
+        const apiBase = getApiBase()
+        if (!apiBase) {
+          historyTable.innerHTML = ""
+          return
+        }
+        const response = await fetch(`${apiBase}/api/history`)
+        const data = await response.json()
+        historyTable.innerHTML = ""
+        data.forEach((item) => {
+          const row = document.createElement("tr")
+          row.innerHTML = `
+            <td>${formatDate(item.startTime)}</td>
+            <td>${formatDate(item.endTime)}</td>
+            <td>${item.senderEmail}</td>
+            <td>${item.subject}</td>
+            <td>${item.total}</td>
+            <td>${item.sent}</td>
+            <td>${item.failed}</td>
+          `
+          historyTable.appendChild(row)
+        })
+      }
+
+      function formatDate(value) {
+        if (!value) return "-"
+        const date = new Date(value)
+        return date.toLocaleString()
+      }
+
+      loadHistory()
+      updateRecipients()
+
+      function getApiBase() {
+        const raw = backendUrlInput.value.trim()
+        if (!raw) return location.origin
+        return raw.replace(/\/+$/, "")
+      }
+
+      function updateBackendWarning() {
+        const apiBase = getApiBase()
+        backendWarning.textContent = ""
+        if (!apiBase) return
+        if (location.protocol === "https:" && apiBase.startsWith("http://")) {
+          backendWarning.textContent = "Use HTTPS backend to avoid mixed content errors."
+        }
+      }
+    </script>
+  </body>
+</html>
